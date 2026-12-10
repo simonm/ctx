@@ -1,0 +1,63 @@
+# ctx contexts: ~/.config/ctx/contexts.toml
+#
+# Apps: exec is an argv template. {app_id} is "<id>@<context>" (id defaults
+# to the app name), {dir} the context dir (home if it does not exist),
+# {name} the context name; any other key on a context is available as {key}.
+# Every app is expanded against every context at load, so a missing key is
+# an error up front rather than at the keypress.
+#
+# Context order matters: it is the `ctx pick` order, and the first context is
+# the default unless `default` says otherwise.
+
+default = "home"
+
+[app.term]
+id = "kitty"
+exec = ["kitty", "--class", "{app_id}", "--directory", "{dir}"]
+
+[app.files]
+id = "yazi"
+exec = ["kitty", "--class", "{app_id}", "--directory", "{dir}", "yazi"]
+
+[app.claude]
+# Raised by finding live Claude sessions whose cwd is in the context, not by
+# app_id. `fish -c '...' args` passes args as $argv without re-parsing.
+id = "kitty"
+find = "claude"
+exec = ["kitty", "--class", "{app_id}", "--directory", "{dir}",
+        "fish", "-c", "claude $argv; exec fish"]
+
+[app.firefox]
+exec = ["firefox", "-P", "{firefox_profile}", "--name", "{app_id}"]
+new_window = ["--new-window"]
+
+[app.chrome]
+# One user-data-dir per context: a Chrome process keeps the --class it
+# started with, so profiles sharing a data dir would share one app_id.
+exec = ["google-chrome-stable",
+        "--user-data-dir={chrome_data}",
+        "--profile-directory={chrome_profile}",
+        "--class={app_id}",
+        "--ozone-platform-hint=auto", "--enable-wayland-ime"]
+new_window = ["--new-window"]
+
+[app.nautilus]
+# One process with a fixed app_id: shared by all contexts.
+app_id = "org.gnome.Nautilus"
+exec = ["nautilus", "--new-window", "{dir}"]
+
+[[context]]
+name = "home"
+dir = "~"
+color = "#a6e3a1"
+firefox_profile = "Personal"
+chrome_data = "~/.config/google-chrome"
+chrome_profile = "Default"
+
+[[context]]
+name = "work"
+dir = "~/Projects/Work"
+color = "#89b4fa"
+firefox_profile = "Work"
+chrome_data = "~/.config/google-chrome-work"
+chrome_profile = "Default"
