@@ -29,6 +29,9 @@ func TestParse(t *testing.T) {
 		{"list --json", Cmd{Verb: "list", JSON: true}},
 		{"gen umbriel", Cmd{Verb: "gen", Args: []string{"umbriel"}}},
 		{"sessions", Cmd{Verb: "sessions"}},
+		{"sessions @work", Cmd{Verb: "sessions", Context: "work"}},
+		{"sessions --all", Cmd{Verb: "sessions", All: true}},
+		{"sessions --popup @work", Cmd{Verb: "sessions", Context: "work", Popup: true}},
 		{"version", Cmd{Verb: "version"}},
 		{"upgrade", Cmd{Verb: "upgrade"}},
 		{"upgrade --check", Cmd{Verb: "upgrade", Check: true}},
@@ -46,7 +49,7 @@ func TestParse(t *testing.T) {
 }
 
 func TestParseErrors(t *testing.T) {
-	for _, in := range []string{"", "open", "new", "open @work", "open term @", "frobnicate", "which a b", "gen", "gen nope", "list --yaml", "current x", "pick a b", "upgrade now", "version x"} {
+	for _, in := range []string{"", "open", "new", "open @work", "open term @", "frobnicate", "which a b", "gen", "gen nope", "list --yaml", "current x", "pick a b", "upgrade now", "version x", "sessions x", "sessions @", "sessions @a @b", "sessions @a --all"} {
 		if _, err := Parse(strings.Fields(in)); err == nil {
 			t.Errorf("Parse(%q): no error", in)
 		}
@@ -84,6 +87,7 @@ color = "#cba6f7"
 		"[[window_rule]]\nmatch.app_id = \"@home$\"\nouter_border_width = 4\nborder_color_outer = \"#a6e3a1ff\"\n",
 		"match.app_id = \"@client$\"",
 		"\"#cba6f7ff\"",
+		"match.app_id = \"^ctx-sessions$\"\ndefault_floating = true\n",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("GenUmbriel missing %q in:\n%s", want, got)

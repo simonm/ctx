@@ -9,6 +9,7 @@ cycled and coloured.
 ctx open <app> [@ctx] [args...]   raise the next window of app (cycling), else launch
 ctx new  <app> [@ctx] [args...]   always launch
 ctx pick [app]                    choose a context (fuzzel), then open app
+ctx sessions [@ctx | --all]       pick a Claude session (fzf): focus if live, else resume
 ctx current                       context of the focused window, else last used
 ctx which [dir]                   context a directory belongs to
 ctx list [--json]                 contexts: name, dir, colour
@@ -34,6 +35,22 @@ immediately rather than at the keypress.
 
 Apps with `find = "claude"` are raised by locating live Claude Code sessions
 (`claude agents --json`) whose working directory is in the context.
+
+## Sessions
+
+`ctx sessions` lists the Claude Code sessions that started in a context,
+newest first, from the transcripts under `~/.claude/projects`. Live ones are
+marked (yellow while busy). Enter focuses a live session's window, attaches
+to a background one, or runs `claude --resume` in the session's own
+directory through the context's claude app. Headless `claude -p` sessions are
+left out.
+
+From a keybind (no terminal) it reopens itself in a floating kitty with
+app_id `ctx-sessions`; `ctx gen umbriel` emits the window rule for it.
+
+The transcript format is internal to Claude Code, so only a few fields are
+read and unreadable lines are skipped. Summaries are cached in
+`~/.cache/ctx/sessions.json` and only changed files are reread.
 
 ## Compositor
 
