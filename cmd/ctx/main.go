@@ -20,6 +20,7 @@ import (
 	"github.com/simonm/ctx/internal/sessions"
 	"github.com/simonm/ctx/internal/sys"
 	"github.com/simonm/ctx/internal/upgrade"
+	"golang.org/x/term"
 )
 
 // Set by the release build.
@@ -171,9 +172,10 @@ func report(err error, notify bool) {
 	_ = exec.Command("notify-send", "-a", "ctx", "ctx", err.Error()).Run()
 }
 
+// isTerminal asks the tty driver, not the file mode: /dev/null, which is
+// what a keybind's stdin usually is, is a character device too.
 func isTerminal(f *os.File) bool {
-	st, err := f.Stat()
-	return err == nil && st.Mode()&os.ModeCharDevice != 0
+	return term.IsTerminal(int(f.Fd()))
 }
 
 // pickSession runs the session picker. Without a terminal (a keybind) it
