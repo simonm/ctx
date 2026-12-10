@@ -18,7 +18,8 @@ type Window struct {
 	ID      string `json:"id"`
 	AppID   string `json:"app_id"`
 	PID     int    `json:"pid"`
-	Focused bool   `json:"focused"`
+	Focused bool   `json:"focused"` // per workspace: one per workspace is true
+	Active  bool   `json:"active"`  // the one window with keyboard focus
 	Title   string `json:"title"`
 }
 
@@ -77,12 +78,12 @@ func (r *Runner) ContextOfAppID(appID string) (string, bool) {
 	return c, ok
 }
 
-// Current is the context of the focused window, else the last one used,
+// Current is the context of the active window, else the last one used,
 // else the default.
 func (r *Runner) Current() string {
 	if ws, err := r.WM.Windows(); err == nil {
 		for _, w := range ws {
-			if w.Focused {
+			if w.Active {
 				if c, ok := r.ContextOfAppID(w.AppID); ok {
 					return c
 				}
@@ -210,15 +211,15 @@ func (r *Runner) launch(a config.App, x config.Context, newWindow bool, args []s
 	return r.Exec.Launch(r.Cfg.Command(a, x, newWindow, args), x.Dir)
 }
 
-// NextWindow picks the window after the focused one among ids, cycling; the
-// first when none of them is focused.
+// NextWindow picks the window after the active one among ids, cycling; the
+// first when none of them is active.
 func NextWindow(ws []Window, ids []string) (string, bool) {
 	if len(ids) == 0 {
 		return "", false
 	}
 	focused := ""
 	for _, w := range ws {
-		if w.Focused {
+		if w.Active {
 			focused = w.ID
 			break
 		}
