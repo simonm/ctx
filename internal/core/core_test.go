@@ -20,7 +20,7 @@ new_window = ["--new-window"]
 [app.claude]
 id = "kitty"
 find = "claude"
-exec = ["kitty", "--class", "{app_id}", "--directory", "{dir}", "fish", "-c", "claude $argv; exec fish"]
+exec = ["kitty", "--class", "{app_id}", "--directory", "{dir}", "fish", "-c", "claude $argv; exec fish", "--"]
 
 [app.nautilus]
 app_id = "org.gnome.Nautilus"
@@ -88,22 +88,22 @@ func eq(t *testing.T, what string, got, want any) {
 	}
 }
 
-func TestCurrentFromFocusedWindow(t *testing.T) {
+func TestCurrentFromActiveWindow(t *testing.T) {
 	r, f := setup(t)
 	f.state = "home"
-	f.windows = []Window{{ID: "a", AppID: "kitty@home"}, {ID: "b", AppID: "firefox@work", Focused: true}}
+	f.windows = []Window{{ID: "a", AppID: "kitty@home"}, {ID: "b", AppID: "firefox@work", Active: true}}
 	eq(t, "current", r.Current(), "work")
 }
 
 func TestCurrentFallsBackToStateThenDefault(t *testing.T) {
 	r, f := setup(t)
-	f.windows = []Window{{ID: "a", AppID: "Slack", Focused: true}, {ID: "b", AppID: "x@nope"}}
+	f.windows = []Window{{ID: "a", AppID: "Slack", Active: true}, {ID: "b", AppID: "x@nope"}}
 	eq(t, "no state", r.Current(), "home")
 	f.state = "work"
 	eq(t, "state", r.Current(), "work")
 	f.state = "gone"
 	eq(t, "stale state", r.Current(), "home")
-	f.windows = []Window{{ID: "a", AppID: "x@nope", Focused: true}}
+	f.windows = []Window{{ID: "a", AppID: "x@nope", Active: true}}
 	eq(t, "unknown suffix", r.Current(), "home")
 }
 
@@ -111,14 +111,14 @@ func TestOpenRaisesAndCycles(t *testing.T) {
 	r, f := setup(t)
 	f.windows = []Window{
 		{ID: "1", AppID: "kitty@work"},
-		{ID: "2", AppID: "kitty@home", Focused: true},
+		{ID: "2", AppID: "kitty@home", Active: true},
 		{ID: "3", AppID: "kitty@work"},
 	}
 	must(t, r.Open("term", "work", false, nil))
 	eq(t, "first", f.focused, []string{"1"})
-	f.windows[1].Focused, f.windows[0].Focused = false, true
+	f.windows[1].Active, f.windows[0].Active = false, true
 	must(t, r.Open("term", "work", false, nil))
-	f.windows[0].Focused, f.windows[2].Focused = false, true
+	f.windows[0].Active, f.windows[2].Active = false, true
 	must(t, r.Open("term", "work", false, nil))
 	eq(t, "cycle", f.focused, []string{"1", "3", "1"})
 	eq(t, "launched", len(f.launched), 0)
@@ -127,7 +127,7 @@ func TestOpenRaisesAndCycles(t *testing.T) {
 
 func TestOpenLaunchesWhenNoWindow(t *testing.T) {
 	r, f := setup(t)
-	f.windows = []Window{{ID: "1", AppID: "kitty@home", Focused: true}}
+	f.windows = []Window{{ID: "1", AppID: "kitty@home", Active: true}}
 	must(t, r.Open("term", "work", false, nil))
 	eq(t, "argv", f.launched, [][]string{{"kitty", "--class", "kitty@work", "--directory", "/h/E"}})
 	eq(t, "dir", f.dirs, []string{"/h/E"})
@@ -135,7 +135,7 @@ func TestOpenLaunchesWhenNoWindow(t *testing.T) {
 
 func TestOpenEmptyContextMeansCurrent(t *testing.T) {
 	r, f := setup(t)
-	f.windows = []Window{{ID: "1", AppID: "firefox@work", Focused: true}}
+	f.windows = []Window{{ID: "1", AppID: "firefox@work", Active: true}}
 	must(t, r.Open("term", "", false, nil))
 	eq(t, "argv", f.launched[0][2], "kitty@work")
 }
@@ -174,7 +174,7 @@ func TestClaudeRaisesLiveSessionWindowInContext(t *testing.T) {
 	r, f := setup(t)
 	f.windows = []Window{
 		{ID: "wh", AppID: "kitty@home", PID: 10},
-		{ID: "we", AppID: "kitty@home", PID: 20, Focused: true}, // app_id is irrelevant for claude
+		{ID: "we", AppID: "kitty@home", PID: 20, Active: true}, // app_id is irrelevant for claude
 	}
 	f.agents = []Agent{
 		{PID: 101, CWD: "/h/notes", Kind: "interactive"},
@@ -192,7 +192,7 @@ func TestClaudeLaunchesWhenNoSession(t *testing.T) {
 	f.agents = []Agent{{PID: 101, CWD: "/h/notes", Kind: "interactive"}}
 	f.parents = map[int]int{101: 1}
 	must(t, r.Open("claude", "work", false, nil))
-	eq(t, "argv", f.launched, [][]string{{"kitty", "--class", "kitty@work", "--directory", "/h/E", "fish", "-c", "claude $argv; exec fish"}})
+	eq(t, "argv", f.launched, [][]string{{"kitty", "--class", "kitty@work", "--directory", "/h/E", "fish", "-c", "claude $argv; exec fish", "--"}})
 }
 
 func TestUnknownAppAndContext(t *testing.T) {
@@ -210,4 +210,17 @@ func must(t *testing.T, err error) {
 	if err != nil {
 		t.Fatal(err)
 	}
+}
+
+// umbriel marks one focused window per workspace; only one is active.
+func TestCurrentAndCycleUseActiveWindow(t *testing.T) {
+	r, f := setup(t)
+	f.windows = []Window{
+		{ID: "1", AppID: "kitty@home", Focused: true},
+		{ID: "2", AppID: "kitty@work", Focused: true},
+		{ID: "3", AppID: "kitty@work", Focused: true, Active: true},
+	}
+	eq(t, "current", r.Current(), "work")
+	must(t, r.Open("term", "work", false, nil))
+	eq(t, "cycled from active", f.focused, []string{"2"})
 }

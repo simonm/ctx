@@ -59,7 +59,7 @@ func TestResumeAttachesBackgroundSession(t *testing.T) {
 		Live: &Agent{PID: 7, SessionID: "b1", Kind: "background"}}
 	must(t, r.Resume(row))
 	eq(t, "argv", f.launched, [][]string{{"kitty", "--class", "kitty@work", "--directory", "/h/E/proj",
-		"fish", "-c", "claude $argv; exec fish", "attach", "b1"}})
+		"fish", "-c", "claude $argv; exec fish", "--", "attach", "b1"}})
 }
 
 func TestResumeLaunchesInSessionDir(t *testing.T) {
@@ -67,7 +67,7 @@ func TestResumeLaunchesInSessionDir(t *testing.T) {
 	row := Row{Session: sessions.Session{ID: "e2", CWD: "/h/E/proj"}, Context: "work"}
 	must(t, r.Resume(row))
 	eq(t, "argv", f.launched, [][]string{{"kitty", "--class", "kitty@work", "--directory", "/h/E/proj",
-		"fish", "-c", "claude $argv; exec fish", "--resume", "e2"}})
+		"fish", "-c", "claude $argv; exec fish", "--", "--resume", "e2"}})
 	eq(t, "dir", f.dirs, []string{"/h/E/proj"})
 	eq(t, "state", f.state, "work")
 }

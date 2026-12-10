@@ -1,7 +1,9 @@
 package config
 
 import (
+	"os/exec"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -197,5 +199,32 @@ func TestExampleFileParses(t *testing.T) {
 	}
 	if len(c.Contexts) == 0 || len(c.Apps) == 0 {
 		t.Errorf("example: %d contexts, %d apps", len(c.Contexts), len(c.Apps))
+	}
+}
+
+// The example's claude app wraps claude in `fish -c`. fish takes any
+// dash-prefixed word before `--` as its own option, so `--resume <id>`
+// must arrive in $argv intact. Runs fish for real: argv comparisons
+// missed this once.
+func TestExampleClaudePassesDashArgsThroughFish(t *testing.T) {
+	fish, err := exec.LookPath("fish")
+	if err != nil {
+		t.Skip("fish not installed")
+	}
+	c, err := Load("../../contexts.example.toml", home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	x, _ := c.Context("home")
+	argv := c.Command(c.Apps["claude"], x, false, []string{"--resume", "abc"})
+	i := slices.Index(argv, "fish")
+	if i < 0 || i+2 >= len(argv) || argv[i+1] != "-c" {
+		t.Fatalf("no fish -c in %q", argv)
+	}
+	rest := slices.Clone(argv[i+3:])
+	cmd := exec.Command(fish, append([]string{"--no-config", "-c", `printf '%s\n' $argv`}, rest...)...)
+	out, err := cmd.CombinedOutput()
+	if err != nil || string(out) != "--resume\nabc\n" {
+		t.Errorf("fish -c ... %q: %v, output %q", rest, err, out)
 	}
 }

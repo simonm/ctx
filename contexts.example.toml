@@ -21,11 +21,12 @@ exec = ["kitty", "--class", "{app_id}", "--directory", "{dir}", "yazi"]
 
 [app.claude]
 # Raised by finding live Claude sessions whose cwd is in the context, not by
-# app_id. `fish -c '...' args` passes args as $argv without re-parsing.
+# app_id. `fish -c '...' -- args` passes args as $argv without re-parsing;
+# the `--` stops fish taking `--resume` and friends as its own options.
 id = "kitty"
 find = "claude"
 exec = ["kitty", "--class", "{app_id}", "--directory", "{dir}",
-        "fish", "-c", "claude $argv; exec fish"]
+        "fish", "-c", "claude $argv; exec fish", "--"]
 
 [app.firefox]
 exec = ["firefox", "-P", "{firefox_profile}", "--name", "{app_id}"]
