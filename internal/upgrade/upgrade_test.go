@@ -163,3 +163,21 @@ func TestUpgradeNoAssetForPlatform(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+// A dev build comes from the working tree and may be newer than any
+// release: upgrade must not replace it, though --check still reports.
+func TestUpgradeLeavesDevBuildAlone(t *testing.T) {
+	s := newServer(t, "v0.2.0", []byte("new"))
+	exe := writeExe(t)
+	if _, err := Run(opts(s, exe, "dev")); err == nil || !strings.Contains(err.Error(), "development build") {
+		t.Fatalf("err = %v", err)
+	}
+	if b, _ := os.ReadFile(exe); string(b) != "old" {
+		t.Errorf("exe changed: %q", b)
+	}
+	o := opts(s, exe, "dev")
+	o.CheckOnly = true
+	if _, err := Run(o); err != nil {
+		t.Errorf("check on dev build: %v", err)
+	}
+}

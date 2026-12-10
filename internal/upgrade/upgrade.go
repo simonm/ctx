@@ -55,6 +55,11 @@ func Run(o Options) (bool, error) {
 	if o.CheckOnly {
 		return false, nil
 	}
+	if o.Current == "dev" {
+		// Built from a working tree (make install): it may be ahead of every
+		// release, so replacing it could quietly take features away.
+		return false, fmt.Errorf("this is a development build; reinstall a release by hand to switch")
+	}
 
 	name := fmt.Sprintf("ctx_%s_%s_%s.tar.gz", strings.TrimPrefix(rel.Tag, "v"), o.OS, o.Arch)
 	var assetURL, sumsURL string

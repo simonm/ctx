@@ -12,6 +12,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # tags and history for the notes
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
@@ -29,7 +31,22 @@ jobs:
             rm ctx
           done
           cd dist && sha256sum *.tar.gz > checksums.txt
+      # Notes from git, not GitHub's generate-notes endpoint: that endpoint
+      # once returned 500 for a single tag and blocked the release.
+      - name: Notes
+        run: |
+          prev=$(git describe --tags --abbrev=0 "${GITHUB_REF_NAME}^" 2>/dev/null || true)
+          {
+            if [ -n "$prev" ]; then
+              echo "Changes since $prev:"
+              echo
+              git log --no-merges --format='- %s' "$prev..$GITHUB_REF_NAME"
+            else
+              echo "First release."
+            fi
+          } > notes.md
+          cat notes.md
       - uses: softprops/action-gh-release@v3
         with:
           files: dist/*
-          generate_release_notes: true
+          body_path: notes.md
