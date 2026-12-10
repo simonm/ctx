@@ -15,7 +15,8 @@ const Usage = `ctx: raise-or-launch per-context apps under umbriel.
   ctx new  <app> [@ctx] [args...]   always launch
   ctx pick [app]                    choose a context (fuzzel), then open app (default term)
   ctx sessions [@ctx | --all]       pick a Claude session: focus it if live, else resume
-  ctx current                       context of the focused window, else last used
+  ctx current [ctx]                 context of the active window, else last used;
+                                    with ctx, record it as last used
   ctx which [dir]                   context a directory belongs to (default .)
   ctx list [--json]                 contexts: name, dir, colour
   ctx gen umbriel                   umbriel window rules for the context rings
@@ -97,7 +98,15 @@ func Parse(args []string) (Cmd, error) {
 		if c.All && c.Context != "" {
 			return Cmd{}, usageErr("sessions takes @ctx or --all, not both")
 		}
-	case "current", "version":
+	case "current":
+		switch {
+		case len(rest) == 0:
+		case len(rest) == 1 && rest[0] != "":
+			c.Context = strings.TrimPrefix(rest[0], "@")
+		default:
+			return Cmd{}, usageErr("current takes at most one context")
+		}
+	case "version":
 		if len(rest) > 0 {
 			return Cmd{}, usageErr(c.Verb + " takes no arguments")
 		}

@@ -23,6 +23,7 @@ func TestParse(t *testing.T) {
 		{"pick", Cmd{Verb: "pick", App: "term"}},
 		{"pick files", Cmd{Verb: "pick", App: "files"}},
 		{"current", Cmd{Verb: "current"}},
+		{"current work", Cmd{Verb: "current", Context: "work"}},
 		{"which", Cmd{Verb: "which"}},
 		{"which /tmp", Cmd{Verb: "which", Args: []string{"/tmp"}}},
 		{"list", Cmd{Verb: "list"}},
@@ -49,7 +50,7 @@ func TestParse(t *testing.T) {
 }
 
 func TestParseErrors(t *testing.T) {
-	for _, in := range []string{"", "open", "new", "open @work", "open term @", "frobnicate", "which a b", "gen", "gen nope", "list --yaml", "current x", "pick a b", "upgrade now", "version x", "sessions x", "sessions @", "sessions @a @b", "sessions @a --all"} {
+	for _, in := range []string{"", "open", "new", "open @work", "open term @", "frobnicate", "which a b", "gen", "gen nope", "list --yaml", "current a b", "pick a b", "upgrade now", "version x", "sessions x", "sessions @", "sessions @a @b", "sessions @a --all"} {
 		if _, err := Parse(strings.Fields(in)); err == nil {
 			t.Errorf("Parse(%q): no error", in)
 		}

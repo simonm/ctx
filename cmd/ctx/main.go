@@ -79,6 +79,9 @@ func run(c cli.Cmd) error {
 		}
 		return r.Open(c.App, name, false, nil)
 	case "current":
+		if c.Context != "" {
+			return r.SetCurrent(c.Context)
+		}
 		fmt.Println(r.Current())
 	case "which":
 		dir := "."

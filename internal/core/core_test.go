@@ -224,3 +224,14 @@ func TestCurrentAndCycleUseActiveWindow(t *testing.T) {
 	must(t, r.Open("term", "work", false, nil))
 	eq(t, "cycled from active", f.focused, []string{"2"})
 }
+
+func TestSetCurrentRecordsLastUsed(t *testing.T) {
+	r, f := setup(t)
+	must(t, r.SetCurrent("work"))
+	eq(t, "state", f.state, "work")
+	eq(t, "current falls back to it", r.Current(), "work")
+	if err := r.SetCurrent("nope"); err == nil {
+		t.Error("unknown context: no error")
+	}
+	eq(t, "state kept", f.state, "work")
+}

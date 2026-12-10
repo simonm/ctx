@@ -99,6 +99,16 @@ func (r *Runner) Current() string {
 	return r.Cfg.Default
 }
 
+// SetCurrent records name as the last used context, the fallback for
+// Current when the active window has none (the noctalia bar calls this as
+// focus moves, so the bar and ctx agree).
+func (r *Runner) SetCurrent(name string) error {
+	if _, ok := r.Cfg.Context(name); !ok {
+		return fmt.Errorf("unknown context %q (have: %s)", name, strings.Join(r.Cfg.Names(), ", "))
+	}
+	return r.State.SaveState(name)
+}
+
 // Resolve turns "" into the current context and checks the name.
 func (r *Runner) Resolve(name string) (config.Context, error) {
 	if name == "" {

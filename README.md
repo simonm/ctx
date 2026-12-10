@@ -10,7 +10,8 @@ ctx open <app> [@ctx] [args...]   raise the next window of app (cycling), else l
 ctx new  <app> [@ctx] [args...]   always launch
 ctx pick [app]                    choose a context (fuzzel), then open app
 ctx sessions [@ctx | --all]       pick a Claude session (fzf): focus if live, else resume
-ctx current                       context of the focused window, else last used
+ctx current [ctx]                 context of the active window, else last used;
+                                  with ctx, record it as last used
 ctx which [dir]                   context a directory belongs to
 ctx list [--json]                 contexts: name, dir, colour
 ctx gen umbriel                   umbriel window rules for the context rings
