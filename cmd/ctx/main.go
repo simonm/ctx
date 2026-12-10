@@ -5,16 +5,23 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"time"
 
 	"github.com/simonm/ctx/internal/cli"
 	"github.com/simonm/ctx/internal/config"
 	"github.com/simonm/ctx/internal/core"
 	"github.com/simonm/ctx/internal/sys"
+	"github.com/simonm/ctx/internal/upgrade"
 )
+
+// Set by the release build.
+var version, commit = "dev", ""
 
 func main() {
 	c, err := cli.Parse(os.Args[1:])
@@ -24,6 +31,17 @@ func main() {
 	}
 	if c.Verb == "help" {
 		fmt.Print(cli.Usage)
+		return
+	}
+	switch c.Verb {
+	case "version":
+		fmt.Println("ctx", version, commit)
+		return
+	case "upgrade":
+		if err := upgradeSelf(c.Check); err != nil {
+			report(err)
+			os.Exit(1)
+		}
 		return
 	}
 	if err := run(c); err != nil {
@@ -73,6 +91,22 @@ func run(c cli.Cmd) error {
 		return errors.New("sessions: not implemented yet")
 	}
 	return nil
+}
+
+func upgradeSelf(check bool) error {
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	if exe, err = filepath.EvalSymlinks(exe); err != nil {
+		return err
+	}
+	_, err = upgrade.Run(upgrade.Options{
+		API: "https://api.github.com", Repo: "simonm/ctx",
+		Current: version, Exe: exe, OS: runtime.GOOS, Arch: runtime.GOARCH,
+		CheckOnly: check, Client: &http.Client{Timeout: 60 * time.Second}, Out: os.Stdout,
+	})
+	return err
 }
 
 // resolve makes dir absolute and resolves symlinks where it exists.

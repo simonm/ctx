@@ -19,6 +19,8 @@ const Usage = `ctx: raise-or-launch per-context apps under umbriel.
   ctx which [dir]                   context a directory belongs to (default .)
   ctx list [--json]                 contexts: name, dir, colour
   ctx gen umbriel                   umbriel window rules for the context rings
+  ctx upgrade [--check]             install the latest release over this binary
+  ctx version
 
 No @ctx means the current context. Args after the app (and @ctx) go to the
 app untouched; any args make open launch. Windows get app_id <id>@<context>.
@@ -32,6 +34,7 @@ type Cmd struct {
 	Context string
 	Args    []string
 	JSON    bool
+	Check   bool
 }
 
 var errUsage = errors.New("usage")
@@ -68,7 +71,15 @@ func Parse(args []string) (Cmd, error) {
 		if len(rest) == 1 {
 			c.App = rest[0]
 		}
-	case "current", "sessions":
+	case "upgrade":
+		switch {
+		case len(rest) == 0:
+		case len(rest) == 1 && rest[0] == "--check":
+			c.Check = true
+		default:
+			return Cmd{}, usageErr("upgrade takes only --check")
+		}
+	case "current", "sessions", "version":
 		if len(rest) > 0 {
 			return Cmd{}, usageErr(c.Verb + " takes no arguments")
 		}

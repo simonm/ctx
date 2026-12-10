@@ -29,6 +29,9 @@ func TestParse(t *testing.T) {
 		{"list --json", Cmd{Verb: "list", JSON: true}},
 		{"gen umbriel", Cmd{Verb: "gen", Args: []string{"umbriel"}}},
 		{"sessions", Cmd{Verb: "sessions"}},
+		{"version", Cmd{Verb: "version"}},
+		{"upgrade", Cmd{Verb: "upgrade"}},
+		{"upgrade --check", Cmd{Verb: "upgrade", Check: true}},
 	}
 	for _, c := range cases {
 		got, err := Parse(strings.Fields(c.in))
@@ -43,7 +46,7 @@ func TestParse(t *testing.T) {
 }
 
 func TestParseErrors(t *testing.T) {
-	for _, in := range []string{"", "open", "new", "open @work", "open term @", "frobnicate", "which a b", "gen", "gen nope", "list --yaml", "current x", "pick a b"} {
+	for _, in := range []string{"", "open", "new", "open @work", "open term @", "frobnicate", "which a b", "gen", "gen nope", "list --yaml", "current x", "pick a b", "upgrade now", "version x"} {
 		if _, err := Parse(strings.Fields(in)); err == nil {
 			t.Errorf("Parse(%q): no error", in)
 		}
