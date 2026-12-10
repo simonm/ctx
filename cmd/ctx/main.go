@@ -10,12 +10,14 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/simonm/ctx/internal/cli"
 	"github.com/simonm/ctx/internal/config"
 	"github.com/simonm/ctx/internal/core"
+	"github.com/simonm/ctx/internal/sessions"
 	"github.com/simonm/ctx/internal/sys"
 	"github.com/simonm/ctx/internal/upgrade"
 )
@@ -39,13 +41,13 @@ func main() {
 		return
 	case "upgrade":
 		if err := upgradeSelf(c.Check); err != nil {
-			report(err)
+			report(err, false)
 			os.Exit(1)
 		}
 		return
 	}
 	if err := run(c); err != nil {
-		report(err)
+		report(err, c.Popup)
 		os.Exit(1)
 	}
 }
@@ -88,7 +90,7 @@ func run(c cli.Cmd) error {
 	case "gen":
 		fmt.Print(cli.GenUmbriel(cfg))
 	case "sessions":
-		return errors.New("sessions: not implemented yet")
+		return pickSession(r, c, home)
 	}
 	return nil
 }
@@ -159,11 +161,77 @@ func list(cfg *config.Config, asJSON bool) error {
 }
 
 // report prints err, and also raises a notification when stderr goes
-// nowhere visible (spawned from a keybind or a desktop entry).
-func report(err error) {
+// nowhere visible: spawned from a keybind or a desktop entry, or in the
+// picker window, which closes as soon as ctx exits.
+func report(err error, notify bool) {
 	fmt.Fprintf(os.Stderr, "ctx: %v\n", err)
-	if st, e := os.Stderr.Stat(); e == nil && st.Mode()&os.ModeCharDevice != 0 {
+	if !notify && isTerminal(os.Stderr) {
 		return
 	}
 	_ = exec.Command("notify-send", "-a", "ctx", "ctx", err.Error()).Run()
+}
+
+func isTerminal(f *os.File) bool {
+	st, err := f.Stat()
+	return err == nil && st.Mode()&os.ModeCharDevice != 0
+}
+
+// pickSession runs the session picker. Without a terminal (a keybind) it
+// reopens itself in a floating kitty, after fixing the context: once the
+// picker window has focus, "current" would no longer mean anything.
+func pickSession(r *core.Runner, c cli.Cmd, home string) error {
+	scope := "--all"
+	ctxName := ""
+	if !c.All {
+		x, err := r.Resolve(c.Context)
+		if err != nil {
+			return err
+		}
+		ctxName, scope = x.Name, "@"+x.Name
+	}
+	if !c.Popup && !isTerminal(os.Stdin) {
+		exe, err := os.Executable()
+		if err != nil {
+			return err
+		}
+		return r.Exec.Launch([]string{"kitty", "--class", cli.PickerAppID, "--title", "ctx sessions",
+			exe, "sessions", "--popup", scope}, home)
+	}
+
+	all, err := sessions.Scan(sessions.DefaultRoot(home), sessions.DefaultCache(home))
+	if err != nil {
+		return err
+	}
+	rows := r.Sessions(all, ctxName)
+	if len(rows) == 0 {
+		return fmt.Errorf("no Claude sessions in %s", strings.TrimPrefix(scope, "--"))
+	}
+	var in strings.Builder
+	now := time.Now()
+	for i, row := range rows {
+		in.WriteString(cli.SessionLine(i, row, now, home, c.All))
+		in.WriteByte('\n')
+	}
+	cmd := exec.Command("fzf", "--ansi", "--no-sort", "--layout", "reverse",
+		"--delimiter", "\t", "--with-nth", "2..5", "--nth", "3..4",
+		"--prompt", "sessions "+strings.TrimPrefix(scope, "--")+"> ",
+		"--header", "enter: focus if live, else resume   * live (yellow: busy)",
+		"--with-shell", "sh -c", "--preview", "printf '%b' {6}",
+		"--preview-window", "down,40%,wrap")
+	cmd.Stdin = strings.NewReader(in.String())
+	cmd.Stderr = os.Stderr
+	out, err := cmd.Output()
+	var ee *exec.ExitError
+	if errors.As(err, &ee) && (ee.ExitCode() == 1 || ee.ExitCode() == 130) {
+		return nil // no match, or escape
+	}
+	if err != nil {
+		return fmt.Errorf("fzf: %w", err)
+	}
+	idx, _, _ := strings.Cut(string(out), "\t")
+	i, err := strconv.Atoi(idx)
+	if err != nil || i < 0 || i >= len(rows) {
+		return fmt.Errorf("fzf returned %q", out)
+	}
+	return r.Resume(rows[i])
 }

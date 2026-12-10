@@ -14,7 +14,7 @@ const Usage = `ctx: raise-or-launch per-context apps under umbriel.
   ctx open <app> [@ctx] [args...]   raise the next window of app (cycling), else launch
   ctx new  <app> [@ctx] [args...]   always launch
   ctx pick [app]                    choose a context (fuzzel), then open app (default term)
-  ctx sessions                      pick a Claude session in the current context
+  ctx sessions [@ctx | --all]       pick a Claude session: focus it if live, else resume
   ctx current                       context of the focused window, else last used
   ctx which [dir]                   context a directory belongs to (default .)
   ctx list [--json]                 contexts: name, dir, colour
@@ -35,6 +35,8 @@ type Cmd struct {
 	Args    []string
 	JSON    bool
 	Check   bool
+	All     bool // sessions: every context
+	Popup   bool // sessions: running in the picker window ctx spawned
 }
 
 var errUsage = errors.New("usage")
@@ -79,7 +81,23 @@ func Parse(args []string) (Cmd, error) {
 		default:
 			return Cmd{}, usageErr("upgrade takes only --check")
 		}
-	case "current", "sessions", "version":
+	case "sessions":
+		for _, a := range rest {
+			switch {
+			case a == "--all":
+				c.All = true
+			case a == "--popup":
+				c.Popup = true
+			case strings.HasPrefix(a, "@") && len(a) > 1 && c.Context == "":
+				c.Context = a[1:]
+			default:
+				return Cmd{}, usageErr("sessions takes [@ctx | --all]")
+			}
+		}
+		if c.All && c.Context != "" {
+			return Cmd{}, usageErr("sessions takes @ctx or --all, not both")
+		}
+	case "current", "version":
 		if len(rest) > 0 {
 			return Cmd{}, usageErr(c.Verb + " takes no arguments")
 		}
@@ -114,6 +132,9 @@ func usageErr(msg string) error { return fmt.Errorf("%w: %s", errUsage, msg) }
 // IsUsage reports whether err is a command-line error.
 func IsUsage(err error) bool { return errors.Is(err, errUsage) }
 
+// PickerAppID is the app_id of the terminal `ctx sessions` opens itself in.
+const PickerAppID = "ctx-sessions"
+
 // GenUmbriel renders the context ring window rules for umbriel's config.
 func GenUmbriel(cfg *config.Config) string {
 	var b strings.Builder
@@ -125,5 +146,8 @@ func GenUmbriel(cfg *config.Config) string {
 		fmt.Fprintf(&b, "\n[[window_rule]]\nmatch.app_id = %q\nouter_border_width = 4\nborder_color_outer = %q\n",
 			"@"+x.Name+"$", x.Color+"ff")
 	}
+	b.WriteString("\n# The `ctx sessions` picker window.\n")
+	fmt.Fprintf(&b, "[[window_rule]]\nmatch.app_id = %q\ndefault_floating = true\ndefault_floating_size = { width = 0.7, height = 0.7 }\n",
+		"^"+PickerAppID+"$")
 	return b.String()
 }
